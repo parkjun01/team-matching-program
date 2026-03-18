@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스마트 조 편성 & 장소 매칭</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* 스크롤바 스타일링 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-gray-800 min-h-screen p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto space-y-6">
+        
+        <!-- 헤더 -->
+        <header class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 text-center">
+            <h1 class="text-3xl font-bold text-blue-600 mb-2">🚗 스마트 조 편성 & 장소 매칭</h1>
+            <p class="text-gray-500">혼성(여2+남1) 우선 구성 / 나머지 동성 2~3인 / 맞춤 장소 배정</p>
+        </header>
+
+        <!-- 에러 메시지 영역 -->
+        <div id="error-container" class="hidden bg-red-50 text-red-600 p-4 rounded-xl border border-red-200 font-medium text-center">
+            ⚠️ <span id="error-message"></span>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-6">
+            <!-- 참가자 입력 섹션 -->
+            <section class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <h2 class="text-xl font-bold mb-4 flex items-center">
+                    <span class="text-2xl mr-2">👥</span> 참가자 명단 (<span id="people-count">0</span>명)
+                </h2>
+                <form id="person-form" class="flex gap-2 mb-6 flex-wrap">
+                    <input type="text" id="person-name" placeholder="이름" required
+                        class="flex-1 p-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 min-w-[100px]" />
+                    <select id="person-gender" class="p-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <option value="남성">남성</option>
+                        <option value="여성">여성</option>
+                    </select>
+                    <label class="flex items-center gap-1 bg-gray-100 px-3 py-2 rounded-lg cursor-pointer hover:bg-gray-200 transition">
+                        <input type="checkbox" id="person-has-car" class="w-4 h-4 text-blue-600" />
+                        <span class="text-sm">차량보유</span>
+                    </label>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">
+                        추가
+                    </button>
+                </form>
+
+                <div id="people-list" class="max-h-60 overflow-y-auto space-y-2 pr-2">
+                    <p class="text-center text-gray-400 py-4">등록된 참가자가 없습니다.</p>
+                </div>
+            </section>
+
+            <!-- 장소 입력 섹션 -->
+            <section class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <h2 class="text-xl font-bold mb-4 flex items-center">
+                    <span class="text-2xl mr-2">📍</span> 장소 목록 (<span id="locations-count">0</span>곳)
+                </h2>
+                <form id="location-form" class="flex gap-2 mb-6 flex-wrap">
+                    <input type="text" id="location-name" placeholder="장소명 입력" required
+                        class="flex-1 p-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400 min-w-[120px]" />
+                    <label class="flex items-center gap-1 bg-gray-100 px-3 py-2 rounded-lg cursor-pointer hover:bg-gray-200 transition">
+                        <input type="checkbox" id="location-requires-car" class="w-4 h-4 text-green-600" />
+                        <span class="text-sm">차량필수</span>
+                    </label>
+                    <button type="submit" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition">
+                        추가
+                    </button>
+                </form>
+
+                <div id="locations-list" class="max-h-60 overflow-y-auto space-y-2 pr-2">
+                    <p class="text-center text-gray-400 py-4">등록된 장소가 없습니다.</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- 매칭 실행 버튼 -->
+        <div class="flex justify-center pt-4">
+            <button id="generate-btn"
+                class="bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-bold py-4 px-12 rounded-full shadow-lg transform hover:scale-105 transition duration-200">
+                ✨ 조 편성 및 장소 매칭하기 ✨
+            </button>
+        </div>
+
+        <!-- 결과 화면 -->
+        <section id="results-section" class="hidden bg-white p-6 md:p-8 rounded-2xl shadow-md border border-indigo-100 mt-8 animate-fade-in">
+            <h2 class="text-2xl font-bold mb-6 text-center text-indigo-900">🎉 매칭 결과 발표 🎉</h2>
+            <div id="results-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- 결과가 여기에 렌더링 됩니다 -->
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        // 데이터 상태 관리
+        let people = [];
+        let locations = [];
+
+        // DOM 요소
+        const personForm = document.getElementById('person-form');
+        const locationForm = document.getElementById('location-form');
+        const peopleList = document.getElementById('people-list');
+        const locationsList = document.getElementById('locations-list');
+        const peopleCount = document.getElementById('people-count');
+        const locationsCount = document.getElementById('locations-count');
+        const errorContainer = document.getElementById('error-container');
+        const errorMessage = document.getElementById('error-message');
+        const resultsSection = document.getElementById('results-section');
+        const resultsGrid = document.getElementById('results-grid');
+        const generateBtn = document.getElementById('generate-btn');
+
+        // 참가자 추가
+        personForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const nameInput = document.getElementById('person-name');
+            const genderInput = document.getElementById('person-gender');
+            const hasCarInput = document.getElementById('person-has-car');
+
+            people.push({
+                id: Date.now(),
+                name: nameInput.value.trim(),
+                gender: genderInput.value,
+                hasCar: hasCarInput.checked
+            });
+
+            nameInput.value = '';
+            hasCarInput.checked = false;
+            hideError();
+            renderPeople();
+        });
+
+        // 장소 추가
+        locationForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const nameInput = document.getElementById('location-name');
+            const requiresCarInput = document.getElementById('location-requires-car');
+
+            locations.push({
+                id: Date.now(),
+                name: nameInput.value.trim(),
+                requiresCar: requiresCarInput.checked
+            });
+
+            nameInput.value = '';
+            requiresCarInput.checked = false;
+            hideError();
+            renderLocations();
+        });
+
+        // 삭제 기능
+        window.removePerson = (id) => {
+            people = people.filter(p => p.id !== id);
+            renderPeople();
+        };
+
+        window.removeLocation = (id) => {
+            locations = locations.filter(l => l.id !== id);
+            renderLocations();
+        };
+
+        // UI 렌더링 함수
+        function renderPeople() {
+            peopleCount.textContent = people.length;
+            if (people.length === 0) {
+                peopleList.innerHTML = '<p class="text-center text-gray-400 py-4">등록된 참가자가 없습니다.</p>';
+                return;
+            }
+            peopleList.innerHTML = people.map(p => `
+                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg border border-gray-100">
+                    <div class="flex items-center gap-3">
+                        <span class="px-2 py-1 rounded text-xs font-bold ${p.gender === '남성' ? 'bg-blue-100 text-blue-700' : 'bg-pink-100 text-pink-700'}">
+                            ${p.gender}
+                        </span>
+                        <span class="font-medium">${p.name}</span>
+                        ${p.hasCar ? '<span class="text-xs bg-gray-800 text-white px-2 py-1 rounded-full">🚗 차량</span>' : ''}
+                    </div>
+                    <button onclick="removePerson(${p.id})" class="text-red-400 hover:text-red-600 font-bold px-2">✕</button>
+                </div>
+            `).join('');
+        }
+
+        function renderLocations() {
+            locationsCount.textContent = locations.length;
+            if (locations.length === 0) {
+                locationsList.innerHTML = '<p class="text-center text-gray-400 py-4">등록된 장소가 없습니다.</p>';
+                return;
+            }
+            locationsList.innerHTML = locations.map(l => `
+                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg border border-gray-100">
+                    <div class="flex items-center gap-3">
+                        <span class="font-medium">${l.name}</span>
+                        ${l.requiresCar 
+                            ? '<span class="text-xs bg-orange-100 text-orange-700 px-2 py-1 rounded border border-orange-200">차량 전용</span>' 
+                            : '<span class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded border border-green-200">일반 (대중교통/도보)</span>'}
+                    </div>
+                    <button onclick="removeLocation(${l.id})" class="text-red-400 hover:text-red-600 font-bold px-2">✕</button>
+                </div>
+            `).join('');
+        }
+
+        // 에러 표시/숨김
+        function showError(msg) {
+            errorMessage.textContent = msg;
+            errorContainer.classList.remove('hidden');
+            resultsSection.classList.add('hidden');
+        }
+
+        function hideError() {
+            errorContainer.classList.add('hidden');
+        }
+
+        // 동성 그룹 생성 로직
+        function createSameSexGroups(list) {
+            let groups = [];
+            let currentList = [...list];
+
+            while (currentList.length > 0) {
+                if (currentList.length % 3 === 0) {
+                    groups.push(currentList.splice(0, 3));
+                } else if (currentList.length % 3 === 2) {
+                    groups.push(currentList.splice(0, 2));
+                } else if (currentList.length % 3 === 1) {
+                    groups.push(currentList.splice(0, 2));
+                }
+            }
+            return groups;
+        }
+
+        // 메인 매칭 로직
+        generateBtn.addEventListener('click', () => {
+            hideError();
+            resultsSection.classList.add('hidden');
+
+            if (people.length === 0) return showError('참가자를 추가해주세요.');
+            if (locations.length === 0) return showError('장소를 최소 1개 이상 추가해주세요.');
+
+            // 배열 복사 후 셔플
+            let males = people.filter(p => p.gender === '남성').sort(() => Math.random() - 0.5);
+            let females = people.filter(p => p.gender === '여성').sort(() => Math.random() - 0.5);
+
+            const M = males.length;
+            const F = females.length;
+
+            // 혼성(여2 남1) 조를 최대로 몇 개 만들 수 있는지 계산
+            let optimalMixCount = -1;
+            const maxPossibleMix = Math.min(M, Math.floor(F / 2));
+
+            for (let mixCount = maxPossibleMix; mixCount >= 0; mixCount--) {
+                const remainM = M - mixCount;
+                const remainF = F - (mixCount * 2);
+
+                if (remainM !== 1 && remainF !== 1) {
+                    optimalMixCount = mixCount;
+                    break;
+                }
+            }
+
+            if (optimalMixCount === -1) {
+                return showError('현재 인원 비율로는 누군가 1명만 남게 되어 조건에 맞게 조를 짤 수 없습니다. 인원을 추가하거나 조정해주세요.');
+            }
+
+            let allGroups = [];
+
+            // 결정된 횟수만큼 혼성 조 편성
+            for (let i = 0; i < optimalMixCount; i++) {
+                const m = males.pop();
+                const f1 = females.pop();
+                const f2 = females.pop();
+                allGroups.push({ members: [m, f1, f2], type: '혼성 (여2+남1)' });
+            }
+
+            // 남은 인원은 동성 조로 편성
+            if (males.length > 0) {
+                const maleGroups = createSameSexGroups(males);
+                maleGroups.forEach(g => allGroups.push({ members: g, type: '남성' }));
+            }
+            if (females.length > 0) {
+                const femaleGroups = createSameSexGroups(females);
+                femaleGroups.forEach(g => allGroups.push({ members: g, type: '여성' }));
+            }
+
+            // 차량 소유 확인 및 장소 매칭
+            let processedGroups = allGroups.map((group, index) => {
+                const hasCar = group.members.some(m => m.hasCar);
+                return {
+                    id: index + 1,
+                    ...group,
+                    hasCar,
+                    assignedLocation: null
+                };
+            });
+
+            const carReqLocs = locations.filter(l => l.requiresCar);
+            const normalLocs = locations.filter(l => !l.requiresCar);
+
+            let carLocIndex = 0;
+            let normalLocIndex = 0;
+
+            for (let group of processedGroups) {
+                if (group.hasCar && carReqLocs.length > 0) {
+                    group.assignedLocation = carReqLocs[carLocIndex % carReqLocs.length];
+                    carLocIndex++;
+                } else if (normalLocs.length > 0) {
+                    group.assignedLocation = normalLocs[normalLocIndex % normalLocs.length];
+                    normalLocIndex++;
+                } else if (group.hasCar && normalLocs.length === 0 && carReqLocs.length > 0) {
+                    group.assignedLocation = carReqLocs[carLocIndex % carReqLocs.length];
+                    carLocIndex++;
+                } else {
+                    return showError('차량이 없는 조가 갈 수 있는 일반 장소가 부족합니다. 일반 장소를 추가해주세요.');
+                }
+            }
+
+            renderResults(processedGroups);
+        });
+
+        // 결과 렌더링
+        function renderResults(groups) {
+            resultsGrid.innerHTML = groups.map(group => {
+                let bgColor = 'bg-purple-500';
+                if (group.type === '남성') bgColor = 'bg-blue-500';
+                if (group.type === '여성') bgColor = 'bg-pink-500';
+
+                const membersHtml = group.members.map(m => `
+                    <span class="bg-white px-3 py-1 rounded-full text-sm font-medium shadow-sm border border-gray-200">
+                        ${m.name} ${m.hasCar ? '🚗' : ''}
+                    </span>
+                `).join('');
+
+                const locHtml = group.assignedLocation ? `
+                    📍 ${group.assignedLocation.name}
+                    ${group.assignedLocation.requiresCar ? '<span class="text-xs font-normal bg-orange-100 text-orange-600 px-2 py-1 rounded ml-2">차량필수</span>' : ''}
+                ` : '장소 없음';
+
+                return `
+                    <div class="bg-indigo-50 rounded-xl overflow-hidden shadow-sm border border-indigo-100 flex flex-col">
+                        <div class="p-3 text-white font-bold text-center ${bgColor}">
+                            ${group.id}조 (${group.type})
+                        </div>
+                        <div class="p-4 flex-1">
+                            <div class="mb-4">
+                                <h4 class="text-sm font-semibold text-gray-500 mb-2">조원 (${group.members.length}명)</h4>
+                                <div class="flex flex-wrap gap-2">
+                                    ${membersHtml}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white p-4 border-t border-indigo-100">
+                            <h4 class="text-xs font-semibold text-gray-500 mb-1">배정된 장소</h4>
+                            <div class="font-bold text-lg flex items-center text-indigo-800">
+                                ${locHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            resultsSection.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
